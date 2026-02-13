@@ -1,0 +1,1437 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>John SmithEX — Past Market Click Betting (Prototype)</title>
+  <style>
+    :root{
+      --bg0:#06070b;
+      --bg1:#0b0f1a;
+      --glass: rgba(255,255,255,.06);
+      --glass2: rgba(255,255,255,.10);
+      --stroke: rgba(255,255,255,.12);
+      --muted: rgba(255,255,255,.65);
+      --text: rgba(255,255,255,.92);
+      --neon1:#7c5cff;
+      --neon2:#00e5ff;
+      --neon3:#00ff85;
+      --danger:#ff3b6b;
+      --warn:#ffd24a;
+      --ok:#18ff98;
+      --shadow: 0 18px 60px rgba(0,0,0,.55);
+      --radius: 22px;
+      --radius2: 28px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans KR", Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+    }
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      font-family:var(--sans);
+      color:var(--text);
+      background:
+        radial-gradient(1200px 800px at 18% 10%, rgba(124,92,255,.20), transparent 55%),
+        radial-gradient(1200px 800px at 85% 20%, rgba(0,229,255,.16), transparent 58%),
+        radial-gradient(1200px 900px at 55% 88%, rgba(0,255,133,.10), transparent 62%),
+        linear-gradient(180deg, var(--bg0), var(--bg1));
+      overflow-x:hidden;
+    }
+
+    /* Subtle scanlines */
+    body:before{
+      content:"";
+      position:fixed; inset:0;
+      pointer-events:none;
+      background:
+        repeating-linear-gradient(
+          to bottom,
+          rgba(255,255,255,.03) 0px,
+          rgba(255,255,255,.03) 1px,
+          transparent 2px,
+          transparent 6px
+        );
+      mix-blend-mode:overlay;
+      opacity:.25;
+    }
+
+    .wrap{
+      max-width:1160px;
+      margin:0 auto;
+      padding:28px 18px 64px;
+    }
+
+    .topbar{
+      position:sticky;
+      top:0;
+      z-index:30;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      background: linear-gradient(180deg, rgba(6,7,11,.92), rgba(6,7,11,.60));
+      border-bottom:1px solid rgba(255,255,255,.10);
+    }
+
+    .topbar .inner{
+      max-width:1160px;
+      margin:0 auto;
+      padding:16px 18px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:14px;
+    }
+
+    .brand{
+      display:flex; align-items:center; gap:12px;
+      min-width: 240px;
+    }
+    .logo{
+      width:42px; height:42px; border-radius:14px;
+      background:
+        radial-gradient(circle at 30% 25%, rgba(255,255,255,.24), transparent 40%),
+        linear-gradient(135deg, rgba(124,92,255,.9), rgba(0,229,255,.9));
+      box-shadow: 0 14px 40px rgba(124,92,255,.18);
+      position:relative;
+      overflow:hidden;
+    }
+    .logo:after{
+      content:"";
+      position:absolute; inset:-40%;
+      background: conic-gradient(from 180deg, transparent, rgba(255,255,255,.20), transparent);
+      animation: spin 5.5s linear infinite;
+    }
+    @keyframes spin{ to{ transform:rotate(360deg); } }
+
+    .brand h1{
+      margin:0;
+      font-size:15px;
+      letter-spacing:.5px;
+      line-height:1.1;
+      font-weight:800;
+    }
+    .brand .sub{
+      font-family:var(--mono);
+      font-size:11px;
+      opacity:.72;
+    }
+
+    .nav{
+      display:flex; gap:10px;
+      align-items:center;
+      justify-content:center;
+      flex:1;
+    }
+    .tab{
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.04);
+      color: rgba(255,255,255,.82);
+      padding:10px 14px;
+      border-radius: 999px;
+      font-weight:700;
+      letter-spacing:.2px;
+      cursor:pointer;
+      transition: .18s ease;
+      user-select:none;
+    }
+    .tab:hover{
+      transform: translateY(-1px);
+      border-color: rgba(255,255,255,.18);
+      box-shadow: 0 10px 30px rgba(0,0,0,.28);
+    }
+    .tab.active{
+      background: linear-gradient(135deg, rgba(124,92,255,.22), rgba(0,229,255,.18));
+      border-color: rgba(124,92,255,.38);
+      color: rgba(255,255,255,.95);
+      box-shadow: 0 14px 50px rgba(124,92,255,.14);
+    }
+
+    .userchip{
+      min-width:240px;
+      display:flex;
+      justify-content:flex-end;
+      gap:12px;
+      align-items:center;
+    }
+    .pill{
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.04);
+      padding:10px 12px;
+      border-radius: 999px;
+      display:flex; gap:10px; align-items:center;
+      box-shadow: 0 10px 40px rgba(0,0,0,.20);
+    }
+    .avatar{
+      width:26px; height:26px; border-radius:10px;
+      background: linear-gradient(135deg, rgba(0,229,255,.9), rgba(0,255,133,.75));
+      box-shadow: 0 10px 28px rgba(0,229,255,.18);
+    }
+    .handle{ font-weight:800; font-size:13px; }
+    .bal{ font-family:var(--mono); font-size:12px; opacity:.85; }
+    .btn{
+      border:0;
+      cursor:pointer;
+      color: rgba(255,255,255,.92);
+      font-weight:900;
+      letter-spacing:.3px;
+      border-radius: 999px;
+      padding:11px 14px;
+      background: linear-gradient(135deg, rgba(124,92,255,.95), rgba(0,229,255,.90));
+      box-shadow: 0 16px 54px rgba(124,92,255,.20);
+      transition: .18s ease;
+      user-select:none;
+    }
+    .btn:hover{ transform: translateY(-1px) scale(1.01); }
+    .btn:active{ transform: translateY(0px) scale(.99); }
+    .btn.secondary{
+      background: rgba(255,255,255,.06);
+      border:1px solid rgba(255,255,255,.12);
+      box-shadow:none;
+    }
+    .btn.danger{
+      background: linear-gradient(135deg, rgba(255,59,107,.92), rgba(255,210,74,.75));
+    }
+    .btn:disabled{
+      opacity:.55; cursor:not-allowed;
+      transform:none;
+    }
+
+    .grid{
+      display:grid;
+      grid-template-columns: 1.1fr .9fr;
+      gap:16px;
+      margin-top:18px;
+    }
+    @media (max-width: 980px){
+      .grid{ grid-template-columns: 1fr; }
+      .brand, .userchip{ min-width: auto; }
+      .nav{ justify-content:flex-start; overflow:auto; padding:8px 0; }
+    }
+
+    .card{
+      border:1px solid rgba(255,255,255,.12);
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+      border-radius: var(--radius2);
+      box-shadow: var(--shadow);
+      padding:18px;
+      position:relative;
+      overflow:hidden;
+    }
+    .card:before{
+      content:"";
+      position:absolute; inset:-120px -80px auto auto;
+      width:260px; height:260px;
+      background: radial-gradient(circle at 30% 30%, rgba(0,229,255,.18), transparent 60%);
+      filter: blur(0px);
+      transform: rotate(12deg);
+      pointer-events:none;
+    }
+    .card h2{
+      margin:0 0 10px;
+      font-size:15px;
+      letter-spacing:.4px;
+      font-weight:900;
+      display:flex;
+      align-items:center;
+      gap:10px;
+    }
+    .card h2 .dot{
+      width:10px; height:10px; border-radius:999px;
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,.65), rgba(0,229,255,.85));
+      box-shadow: 0 0 18px rgba(0,229,255,.28);
+    }
+    .muted{ color: var(--muted); }
+
+    .assetGrid{
+      display:grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap:10px;
+      margin-top:12px;
+    }
+    @media (max-width: 520px){
+      .assetGrid{ grid-template-columns: repeat(2, 1fr); }
+    }
+    .asset{
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.04);
+      padding:12px;
+      border-radius: 18px;
+      cursor:pointer;
+      transition:.18s ease;
+      position:relative;
+      overflow:hidden;
+      min-height:64px;
+    }
+    .asset:hover{
+      transform: translateY(-1px);
+      border-color: rgba(255,255,255,.20);
+    }
+    .asset.active{
+      background: linear-gradient(135deg, rgba(124,92,255,.20), rgba(0,229,255,.12));
+      border-color: rgba(124,92,255,.40);
+      box-shadow: 0 16px 50px rgba(124,92,255,.10);
+    }
+    .asset .sym{
+      font-family:var(--mono);
+      font-weight:900;
+      letter-spacing:.6px;
+      font-size:13px;
+    }
+    .asset .name{
+      font-size:12px;
+      opacity:.78;
+      margin-top:6px;
+    }
+    .asset .chip{
+      position:absolute;
+      right:10px; top:10px;
+      font-family:var(--mono);
+      font-size:11px;
+      opacity:.70;
+      border:1px solid rgba(255,255,255,.12);
+      padding:3px 8px;
+      border-radius: 999px;
+      background: rgba(0,0,0,.22);
+    }
+
+    .seg{
+      display:flex; gap:8px; margin-top:10px;
+      padding:6px;
+      border-radius: 999px;
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.04);
+      width:fit-content;
+    }
+    .seg button{
+      border:0;
+      padding:10px 12px;
+      border-radius: 999px;
+      background: transparent;
+      color: rgba(255,255,255,.78);
+      font-weight:900;
+      cursor:pointer;
+      transition:.15s ease;
+      font-family: var(--mono);
+      letter-spacing:.2px;
+    }
+    .seg button.active{
+      background: linear-gradient(135deg, rgba(124,92,255,.32), rgba(0,229,255,.20));
+      color: rgba(255,255,255,.95);
+      box-shadow: 0 10px 30px rgba(124,92,255,.12);
+    }
+
+    .row{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:12px;
+      margin-top:12px;
+    }
+    @media (max-width: 560px){ .row{ grid-template-columns:1fr; } }
+
+    .field{
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.04);
+      border-radius: 18px;
+      padding:12px;
+    }
+    .field label{
+      display:block;
+      font-size:11px;
+      letter-spacing:.4px;
+      opacity:.70;
+      margin-bottom:8px;
+      font-family: var(--mono);
+    }
+    .field input[type="number"]{
+      width:100%;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.20);
+      color: rgba(255,255,255,.92);
+      border-radius: 14px;
+      padding:12px 12px;
+      font-family: var(--mono);
+      font-weight:900;
+      outline:none;
+    }
+    .field input[type="range"]{
+      width:100%;
+      margin-top:10px;
+    }
+    .hint{
+      font-size:11px;
+      opacity:.68;
+      margin-top:8px;
+      font-family: var(--mono);
+    }
+
+    .cta{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      margin-top:14px;
+    }
+    .cta .big{
+      flex:1;
+      padding:14px 16px;
+      border-radius: 18px;
+      font-size:14px;
+      letter-spacing:.6px;
+      position:relative;
+      overflow:hidden;
+    }
+    .cta .big:before{
+      content:"";
+      position:absolute; inset:-60%;
+      background: conic-gradient(from 90deg, rgba(255,255,255,.0), rgba(255,255,255,.28), rgba(255,255,255,.0));
+      animation: spin 2.8s linear infinite;
+      opacity:.55;
+    }
+    .cta .big span{ position:relative; z-index:1; }
+
+    .result{
+      margin-top:14px;
+      border:1px solid rgba(255,255,255,.12);
+      background: linear-gradient(180deg, rgba(0,0,0,.20), rgba(255,255,255,.03));
+      border-radius: 22px;
+      padding:14px;
+      display:none;
+      position:relative;
+      overflow:hidden;
+    }
+    .result.show{ display:block; }
+    .result:before{
+      content:"";
+      position:absolute; inset:-1px;
+      background: linear-gradient(90deg,
+        rgba(124,92,255,.0),
+        rgba(124,92,255,.20),
+        rgba(0,229,255,.20),
+        rgba(0,255,133,.0)
+      );
+      opacity:.55;
+      filter: blur(18px);
+      pointer-events:none;
+    }
+    .result .inner{
+      position:relative;
+      z-index:1;
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:12px;
+      align-items:stretch;
+    }
+    @media (max-width: 560px){ .result .inner{ grid-template-columns:1fr; } }
+
+    .metric{
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.04);
+      border-radius: 18px;
+      padding:12px;
+    }
+    .metric .k{
+      font-size:11px;
+      font-family:var(--mono);
+      opacity:.70;
+      letter-spacing:.3px;
+    }
+    .metric .v{
+      margin-top:8px;
+      font-family:var(--mono);
+      font-weight:900;
+      font-size:14px;
+      letter-spacing:.2px;
+    }
+    .badge{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.22);
+      font-family:var(--mono);
+      font-weight:900;
+      font-size:11px;
+    }
+    .badge.win{ border-color: rgba(0,255,133,.35); box-shadow: 0 0 24px rgba(0,255,133,.12); }
+    .badge.loss{ border-color: rgba(255,59,107,.35); box-shadow: 0 0 24px rgba(255,59,107,.10); }
+
+    .glitch{
+      position:absolute;
+      inset:auto 14px 14px auto;
+      font-family:var(--mono);
+      font-size:10px;
+      opacity:.68;
+    }
+
+    /* Leaderboard */
+    .lbFilters{ display:flex; gap:8px; margin:10px 0 14px; flex-wrap:wrap; }
+    .chipBtn{
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.04);
+      padding:8px 10px;
+      border-radius: 999px;
+      cursor:pointer;
+      font-family:var(--mono);
+      font-weight:900;
+      font-size:11px;
+      letter-spacing:.2px;
+      opacity:.85;
+      transition:.15s ease;
+    }
+    .chipBtn.active{
+      background: linear-gradient(135deg, rgba(124,92,255,.24), rgba(0,229,255,.14));
+      border-color: rgba(124,92,255,.40);
+      opacity:1;
+    }
+
+    table{
+      width:100%;
+      border-collapse:collapse;
+      overflow:hidden;
+      border-radius: 18px;
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.03);
+    }
+    th,td{
+      padding:12px 10px;
+      font-family:var(--mono);
+      font-size:12px;
+      border-bottom:1px solid rgba(255,255,255,.06);
+      text-align:left;
+      vertical-align:middle;
+    }
+    th{
+      opacity:.72;
+      font-size:11px;
+      letter-spacing:.3px;
+    }
+    tr:hover td{ background: rgba(255,255,255,.03); }
+    .rank{
+      width:54px;
+      font-weight:900;
+    }
+    .pnl.pos{ color: rgba(24,255,152,.95); }
+    .pnl.neg{ color: rgba(255,59,107,.95); }
+
+    /* Profile */
+    .statGrid{
+      display:grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap:10px;
+      margin-top:10px;
+    }
+    @media (max-width: 900px){ .statGrid{ grid-template-columns: repeat(2, 1fr); } }
+    .history{
+      margin-top:12px;
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+    }
+    .hItem{
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.04);
+      border-radius: 18px;
+      padding:12px;
+      display:flex;
+      justify-content:space-between;
+      gap:12px;
+      align-items:center;
+    }
+    .hLeft{
+      display:flex; gap:12px; align-items:center;
+      min-width: 0;
+    }
+    .hSym{
+      width:44px; height:44px; border-radius:16px;
+      display:grid; place-items:center;
+      background: linear-gradient(135deg, rgba(124,92,255,.30), rgba(0,229,255,.18));
+      border:1px solid rgba(255,255,255,.10);
+      font-family:var(--mono);
+      font-weight:900;
+      letter-spacing:.4px;
+      flex:0 0 auto;
+    }
+    .hMeta{
+      min-width:0;
+    }
+    .hMeta .t{
+      font-family:var(--mono);
+      font-weight:900;
+      font-size:12px;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .hMeta .s{
+      font-family:var(--mono);
+      font-size:11px;
+      opacity:.70;
+      margin-top:6px;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .hRight{
+      text-align:right;
+      font-family:var(--mono);
+      font-weight:900;
+      flex:0 0 auto;
+    }
+    .tiny{
+      font-size:10px;
+      opacity:.68;
+      margin-top:6px;
+      font-weight:700;
+    }
+
+    .page{ display:none; }
+    .page.active{ display:block; }
+
+    .footerNote{
+      margin-top:14px;
+      font-size:11px;
+      opacity:.62;
+      font-family:var(--mono);
+      line-height:1.5;
+    }
+
+    /* Loading overlay */
+    .overlay{
+      position:fixed; inset:0;
+      display:none;
+      place-items:center;
+      background: rgba(0,0,0,.55);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      z-index:999;
+    }
+    .overlay.show{ display:grid; }
+    .loader{
+      width:min(520px, 92vw);
+      border:1px solid rgba(255,255,255,.14);
+      background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03));
+      border-radius: 26px;
+      padding:18px;
+      box-shadow: 0 26px 80px rgba(0,0,0,.65);
+      position:relative;
+      overflow:hidden;
+    }
+    .loader:before{
+      content:"";
+      position:absolute; inset:-40%;
+      background: conic-gradient(from 120deg,
+        rgba(124,92,255,.0),
+        rgba(124,92,255,.25),
+        rgba(0,229,255,.25),
+        rgba(0,255,133,.18),
+        rgba(124,92,255,.0)
+      );
+      animation: spin 1.4s linear infinite;
+      opacity:.8;
+    }
+    .loader .content{
+      position:relative; z-index:1;
+    }
+    .loader .title{
+      font-weight:900;
+      letter-spacing:.6px;
+      margin:0 0 8px;
+      font-size:14px;
+    }
+    .loader .bar{
+      height:10px;
+      border-radius: 999px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.28);
+      overflow:hidden;
+    }
+    .loader .bar > div{
+      height:100%;
+      width:0%;
+      background: linear-gradient(90deg, rgba(124,92,255,.9), rgba(0,229,255,.85), rgba(0,255,133,.75));
+      border-radius: 999px;
+      transition: width .12s ease;
+    }
+    .loader .mono{
+      margin-top:10px;
+      font-family:var(--mono);
+      font-size:11px;
+      opacity:.72;
+      line-height:1.5;
+      word-break:break-word;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="inner">
+      <div class="brand">
+        <div class="logo" aria-hidden="true"></div>
+        <div>
+          <h1>John SmithEX</h1>
+          <div class="sub">PAST-MARKET • CLICK-SETTLEMENT • PROTOTYPE</div>
+        </div>
+      </div>
+
+      <div class="nav" role="tablist" aria-label="Main navigation">
+        <div class="tab active" data-route="bet">Bet</div>
+        <div class="tab" data-route="leaderboard">Leaderboard</div>
+        <div class="tab" data-route="profile">Profile</div>
+      </div>
+
+      <div class="userchip">
+        <div class="pill">
+          <div class="avatar" aria-hidden="true"></div>
+          <div>
+            <div class="handle" id="uiHandle">john_smith</div>
+            <div class="bal" id="uiBalance">Balance: 0 PTS</div>
+          </div>
+        </div>
+        <button class="btn secondary" id="btnReset">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+
+    <!-- BET PAGE -->
+    <section class="page active" id="page-bet">
+      <div class="grid">
+        <div class="card">
+          <h2><span class="dot"></span> Past-Market Bet</h2>
+          <div class="muted" style="font-size:13px; line-height:1.5;">
+            자산/기간/베팅금을 고르면 <b>딸깍</b> 한 번에 과거 구간 수익률이 적용돼 즉시 정산됩니다.
+            <span class="muted">(프로토타입: 목업 데이터)</span>
+          </div>
+
+          <div style="margin-top:14px;">
+            <div class="muted" style="font-family:var(--mono); font-size:11px; letter-spacing:.3px; opacity:.7;">ASSET SELECT</div>
+            <div class="assetGrid" id="assetGrid"></div>
+          </div>
+
+          <div class="row">
+            <div class="field">
+              <label>PERIOD (DAYS)</label>
+              <div class="seg" id="segPeriod">
+                <button data-days="7" class="active">07D</button>
+                <button data-days="30">30D</button>
+                <button data-days="90">90D</button>
+              </div>
+              <div class="hint">기간이 길수록 변동폭(결과)이 커지는 느낌으로 시뮬됩니다.</div>
+            </div>
+
+            <div class="field">
+              <label>BET AMOUNT (PTS)</label>
+              <input type="number" id="inpBet" min="10" max="500" step="10" />
+              <input type="range" id="rngBet" min="10" max="500" step="10" />
+              <div class="hint" id="betHint"></div>
+            </div>
+          </div>
+
+          <div class="cta">
+            <button class="btn big" id="btnExecute"><span>딸깍 — EXECUTE</span></button>
+            <button class="btn secondary" id="btnAddFunds">+ 1,000 PTS</button>
+          </div>
+
+          <div class="result" id="resultBox">
+            <div class="inner">
+              <div class="metric">
+                <div class="k">MARKET WINDOW</div>
+                <div class="v" id="resWindow">—</div>
+                <div class="tiny" id="resAssetMeta">—</div>
+              </div>
+              <div class="metric">
+                <div class="k">SETTLEMENT</div>
+                <div class="v" id="resSettlement">—</div>
+                <div class="tiny" id="resDelta">—</div>
+              </div>
+            </div>
+            <div class="glitch" id="resProof">proof: —</div>
+          </div>
+
+          <div class="footerNote">
+            NOTE: 본 UI는 UX 검증용 프로토타입이며 실거래/현금 정산 기능이 없습니다. “공정성(시드 커밋-리빌)”은 설계 상 포함 가능.
+          </div>
+        </div>
+
+        <div class="card">
+          <h2><span class="dot"></span> Live Stats</h2>
+          <div class="statGrid">
+            <div class="metric">
+              <div class="k">PLAYS</div>
+              <div class="v" id="stPlays">0</div>
+            </div>
+            <div class="metric">
+              <div class="k">WIN RATE</div>
+              <div class="v" id="stWinRate">0%</div>
+            </div>
+            <div class="metric">
+              <div class="k">AVG RETURN</div>
+              <div class="v" id="stAvgR">0.00%</div>
+            </div>
+            <div class="metric">
+              <div class="k">BEST / WORST</div>
+              <div class="v" id="stBestWorst">+0.00 / -0.00</div>
+            </div>
+          </div>
+
+          <div style="margin-top:14px; display:flex; align-items:center; justify-content:space-between; gap:10px;">
+            <div class="muted" style="font-family:var(--mono); font-size:11px; opacity:.7;">RECENT ROUNDS</div>
+            <button class="btn secondary" id="btnGoProfile">Open Profile →</button>
+          </div>
+          <div class="history" id="miniHistory"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LEADERBOARD PAGE -->
+    <section class="page" id="page-leaderboard">
+      <div class="card">
+        <h2><span class="dot"></span> Leaderboard</h2>
+        <div class="muted" style="font-size:13px; line-height:1.5;">
+          프로토타입용 목업 랭킹 + 본인 기록 반영.
+        </div>
+
+        <div class="lbFilters" id="lbFilters">
+          <div class="chipBtn active" data-range="24h">24H</div>
+          <div class="chipBtn" data-range="7d">7D</div>
+          <div class="chipBtn" data-range="all">ALL</div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th class="rank">RANK</th>
+              <th>PLAYER</th>
+              <th>PLAYS</th>
+              <th>WINRATE</th>
+              <th>PNL (PTS)</th>
+            </tr>
+          </thead>
+          <tbody id="lbBody"></tbody>
+        </table>
+
+        <div class="footerNote">
+          PNL은 프로토타입 포인트 기준이며, 기간 필터는 “그럴듯한” 샘플링 로직으로 동작합니다.
+        </div>
+      </div>
+    </section>
+
+    <!-- PROFILE PAGE -->
+    <section class="page" id="page-profile">
+      <div class="grid">
+        <div class="card">
+          <h2><span class="dot"></span> Profile</h2>
+          <div class="row">
+            <div class="metric">
+              <div class="k">HANDLE</div>
+              <div class="v" id="pfHandle">—</div>
+            </div>
+            <div class="metric">
+              <div class="k">BALANCE</div>
+              <div class="v" id="pfBalance">—</div>
+            </div>
+          </div>
+
+          <div class="statGrid" style="margin-top:12px;">
+            <div class="metric"><div class="k">PLAYS</div><div class="v" id="pfPlays">0</div></div>
+            <div class="metric"><div class="k">WINS</div><div class="v" id="pfWins">0</div></div>
+            <div class="metric"><div class="k">WIN RATE</div><div class="v" id="pfWR">0%</div></div>
+            <div class="metric"><div class="k">AVG RETURN</div><div class="v" id="pfAvg">0.00%</div></div>
+          </div>
+
+          <div class="row" style="margin-top:12px;">
+            <div class="metric"><div class="k">BEST ROUND</div><div class="v" id="pfBest">+0.00%</div></div>
+            <div class="metric"><div class="k">WORST ROUND</div><div class="v" id="pfWorst">-0.00%</div></div>
+          </div>
+
+          <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
+            <button class="btn secondary" id="btnSeedRotate">Rotate Client Seed</button>
+            <button class="btn danger" id="btnWipeHistory">Wipe History</button>
+          </div>
+
+          <div class="footerNote" id="seedNote">
+            CLIENT SEED: —
+          </div>
+        </div>
+
+        <div class="card">
+          <h2><span class="dot"></span> History</h2>
+          <div class="muted" style="font-size:13px; line-height:1.5;">
+            최근 라운드부터 표시됩니다.
+          </div>
+          <div class="history" id="historyList"></div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Loading overlay -->
+  <div class="overlay" id="overlay">
+    <div class="loader">
+      <div class="content">
+        <h3 class="title">Resolving Past-Market Window…</h3>
+        <div class="bar"><div id="barFill"></div></div>
+        <div class="mono" id="overlayLog"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/**
+ * John SmithEX Prototype
+ * - No real money
+ * - Mock "past market" returns (asset volatility * sqrt(period))
+ * - Stores user + history in localStorage
+ * - Leaderboard is mock + user injected
+ */
+
+const LS_KEY = "johnsmithex_v1";
+const now = () => new Date();
+const fmt = (d) => {
+  const yy = d.getFullYear();
+  const mm = String(d.getMonth()+1).padStart(2,"0");
+  const dd = String(d.getDate()).padStart(2,"0");
+  return `${yy}-${mm}-${dd}`;
+};
+const clamp = (v,min,max)=>Math.max(min,Math.min(max,v));
+const round2 = (x)=>Math.round(x*100)/100;
+const pct = (x)=>`${(x*100).toFixed(2)}%`;
+
+/** --- Assets (volatility is prototype-only) --- */
+const ASSETS = [
+  { sym:"SOL", name:"Solana", vol:0.075, chip:"HIGH" },
+  { sym:"AVAX", name:"Avalanche", vol:0.070, chip:"HIGH" },
+  { sym:"DOGE", name:"Dogecoin", vol:0.090, chip:"WILD" },
+  { sym:"LINK", name:"Chainlink", vol:0.060, chip:"MID" },
+  { sym:"XRP", name:"XRP", vol:0.050, chip:"MID" },
+  { sym:"ADA", name:"Cardano", vol:0.055, chip:"MID" },
+];
+
+/** --- App State --- */
+function defaultState(){
+  return {
+    user:{
+      id:"u_1",
+      handle:"john_smith",
+      balance: 2500,
+      clientSeed: genSeed(),
+      nonce: 0
+    },
+    stats:{
+      plays:0, wins:0, avgR:0, bestR:0, worstR:0
+    },
+    history:[]
+  };
+}
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if(!raw) return defaultState();
+    const st = JSON.parse(raw);
+    // minimal migration safety
+    if(!st.user || !st.stats || !Array.isArray(st.history)) return defaultState();
+    return st;
+  }catch(e){
+    return defaultState();
+  }
+}
+function saveState(){
+  localStorage.setItem(LS_KEY, JSON.stringify(state));
+}
+
+let state = loadState();
+
+/** --- UI Elements --- */
+const $ = (sel)=>document.querySelector(sel);
+const $$ = (sel)=>Array.from(document.querySelectorAll(sel));
+
+const uiBalance = $("#uiBalance");
+const uiHandle  = $("#uiHandle");
+
+const assetGrid = $("#assetGrid");
+const segPeriod = $("#segPeriod");
+const inpBet = $("#inpBet");
+const rngBet = $("#rngBet");
+const betHint = $("#betHint");
+const btnExecute = $("#btnExecute");
+const btnAddFunds = $("#btnAddFunds");
+const resultBox = $("#resultBox");
+const resWindow = $("#resWindow");
+const resAssetMeta = $("#resAssetMeta");
+const resSettlement = $("#resSettlement");
+const resDelta = $("#resDelta");
+const resProof = $("#resProof");
+
+const stPlays = $("#stPlays");
+const stWinRate = $("#stWinRate");
+const stAvgR = $("#stAvgR");
+const stBestWorst = $("#stBestWorst");
+const miniHistory = $("#miniHistory");
+
+const lbBody = $("#lbBody");
+const lbFilters = $("#lbFilters");
+
+const pfHandle = $("#pfHandle");
+const pfBalance = $("#pfBalance");
+const pfPlays = $("#pfPlays");
+const pfWins = $("#pfWins");
+const pfWR = $("#pfWR");
+const pfAvg = $("#pfAvg");
+const pfBest = $("#pfBest");
+const pfWorst = $("#pfWorst");
+const seedNote = $("#seedNote");
+const historyList = $("#historyList");
+
+const overlay = $("#overlay");
+const barFill = $("#barFill");
+const overlayLog = $("#overlayLog");
+
+/** --- Routing --- */
+function setRoute(route){
+  $$(".tab").forEach(t => t.classList.toggle("active", t.dataset.route===route));
+  $$(".page").forEach(p => p.classList.toggle("active", p.id === `page-${route}`));
+  if(route==="leaderboard") renderLeaderboard();
+  if(route==="profile") renderProfile();
+}
+$$(".tab").forEach(t => t.addEventListener("click", ()=>setRoute(t.dataset.route)));
+$("#btnGoProfile").addEventListener("click", ()=>setRoute("profile"));
+
+/** --- Reset / Actions --- */
+$("#btnReset").addEventListener("click", ()=>{
+  localStorage.removeItem(LS_KEY);
+  state = defaultState();
+  selectedAsset = ASSETS[0].sym;
+  selectedDays = 7;
+  syncUI();
+  setRoute("bet");
+});
+$("#btnAddFunds").addEventListener("click", ()=>{
+  state.user.balance += 1000;
+  saveState();
+  syncUI();
+});
+$("#btnWipeHistory").addEventListener("click", ()=>{
+  state.history = [];
+  state.stats = { plays:0, wins:0, avgR:0, bestR:0, worstR:0 };
+  saveState();
+  syncUI();
+});
+$("#btnSeedRotate").addEventListener("click", ()=>{
+  state.user.clientSeed = genSeed();
+  state.user.nonce = 0;
+  saveState();
+  renderProfile();
+});
+
+/** --- Asset / Period / Bet Controls --- */
+let selectedAsset = ASSETS[0].sym;
+let selectedDays = 7;
+
+function renderAssets(){
+  assetGrid.innerHTML = "";
+  ASSETS.forEach(a=>{
+    const el = document.createElement("div");
+    el.className = "asset" + (a.sym===selectedAsset ? " active" : "");
+    el.innerHTML = `
+      <div class="sym">${a.sym}</div>
+      <div class="name">${a.name}</div>
+      <div class="chip">${a.chip}</div>
+    `;
+    el.addEventListener("click", ()=>{
+      selectedAsset = a.sym;
+      renderAssets();
+    });
+    assetGrid.appendChild(el);
+  });
+}
+
+segPeriod.addEventListener("click", (e)=>{
+  const btn = e.target.closest("button");
+  if(!btn) return;
+  selectedDays = Number(btn.dataset.days);
+  $$("#segPeriod button").forEach(b=>b.classList.toggle("active", Number(b.dataset.days)===selectedDays));
+});
+
+function syncBetInputs(v){
+  const minBet=10, maxBet=500;
+  const bet = clamp(Number(v||minBet), minBet, maxBet);
+  inpBet.value = bet;
+  rngBet.value = bet;
+
+  const cap = 2000; // prototype daily cap hint
+  betHint.textContent = `min 10 • max 500 • demo cap ${cap}/day • cooldown 1.2s`;
+}
+
+inpBet.addEventListener("input", ()=>syncBetInputs(inpBet.value));
+rngBet.addEventListener("input", ()=>syncBetInputs(rngBet.value));
+
+/** --- Past Market Simulation --- */
+function genSeed(){
+  // human readable
+  const s = Math.random().toString(16).slice(2) + "-" + Math.random().toString(16).slice(2,10);
+  return s.toUpperCase();
+}
+
+/**
+ * Deterministic-ish hash (NOT cryptographic) for prototype
+ * In real system: HMAC(serverSeed, clientSeed+nonce) -> window index
+ */
+function hashStr(str){
+  let h = 2166136261;
+  for(let i=0;i<str.length;i++){
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  // unsigned
+  return h >>> 0;
+}
+
+/** pick a past window in last N years */
+function pickPastWindow(days, seedStr){
+  const yearsBack = 6; // prototype lookback
+  const end = new Date();
+  const startMin = new Date(end);
+  startMin.setFullYear(startMin.getFullYear() - yearsBack);
+
+  const spanDays = Math.floor((end - startMin) / (1000*60*60*24));
+  // choose a start day index such that start+days <= end
+  const maxStart = Math.max(0, spanDays - days - 1);
+
+  const idx = hashStr(seedStr) % (maxStart + 1);
+  const t0 = new Date(startMin);
+  t0.setDate(t0.getDate() + idx);
+  const t1 = new Date(t0);
+  t1.setDate(t1.getDate() + days);
+  return { t0, t1, idx, maxStart };
+}
+
+/** generate a return based on asset volatility & period length */
+function simulateReturn(assetSym, days, seedStr){
+  const a = ASSETS.find(x=>x.sym===assetSym);
+  const vol = a ? a.vol : 0.06;
+
+  // Use hash to create a pseudo-normal-ish value
+  const h = hashStr(seedStr + "|R");
+  // map to [-1,1]
+  const u = ((h % 200000) / 100000) - 1;
+  // "fat tail" shaping
+  const shaped = Math.sign(u) * Math.pow(Math.abs(u), 0.72);
+
+  // scale with sqrt(time)
+  const tScale = Math.sqrt(days/7);
+  let r = shaped * vol * tScale;
+
+  // clamp extreme results for demo stability
+  r = clamp(r, -0.65, 0.95);
+  return r;
+}
+
+/** --- Execute --- */
+let cooldown = false;
+btnExecute.addEventListener("click", async ()=>{
+  if(cooldown) return;
+
+  const bet = Number(inpBet.value);
+  const minBet=10, maxBet=500;
+  if(isNaN(bet) || bet<minBet || bet>maxBet) return alert("Bet amount out of range.");
+  if(state.user.balance < bet) return alert("Insufficient PTS. Add funds first.");
+
+  cooldown = true;
+  btnExecute.disabled = true;
+
+  // Start "fairness" inputs (prototype)
+  const clientSeed = state.user.clientSeed;
+  const nonce = state.user.nonce++;
+  const seedStr = `${clientSeed}|${selectedAsset}|${selectedDays}|${nonce}`;
+
+  // pick window + return
+  const window = pickPastWindow(selectedDays, seedStr);
+  const r = simulateReturn(selectedAsset, selectedDays, seedStr);
+  const delta = Math.round(bet * r);
+
+  // Deduct then apply delta (net effect: balance += delta, but also conceptually "bet is at risk")
+  // For simplicity, we keep it: balance += delta
+  state.user.balance += delta;
+
+  // update stats
+  state.stats.plays += 1;
+  if(r >= 0) state.stats.wins += 1;
+  // running average
+  state.stats.avgR = ((state.stats.avgR*(state.stats.plays-1)) + r) / state.stats.plays;
+  state.stats.bestR = Math.max(state.stats.bestR, r);
+  state.stats.worstR = Math.min(state.stats.worstR, r);
+
+  // history
+  const round = {
+    id: `r_${Date.now()}_${Math.floor(Math.random()*9999)}`,
+    at: new Date().toISOString(),
+    asset: selectedAsset,
+    days: selectedDays,
+    bet,
+    start: window.t0.toISOString(),
+    end: window.t1.toISOString(),
+    r,
+    delta,
+    proof: { clientSeed, nonce, windowIdx: window.idx, maxStart: window.maxStart }
+  };
+  state.history.unshift(round);
+  state.history = state.history.slice(0, 80);
+
+  saveState();
+
+  await showOverlay(seedStr, window, r);
+  showResult(round);
+  syncUI();
+
+  setTimeout(()=>{
+    cooldown = false;
+    btnExecute.disabled = false;
+  }, 1200);
+});
+
+function showResult(round){
+  const t0 = new Date(round.start);
+  const t1 = new Date(round.end);
+  const r = round.r;
+  const delta = round.delta;
+
+  resultBox.classList.add("show");
+  resWindow.textContent = `${fmt(t0)} → ${fmt(t1)}  (${round.days}D)`;
+  resAssetMeta.innerHTML = `asset: <b>${round.asset}</b> • bet: <b>${round.bet} PTS</b> • return: <b>${(r*100).toFixed(2)}%</b>`;
+  const isWin = r >= 0;
+
+  resSettlement.innerHTML = `
+    <span class="badge ${isWin ? "win":"loss"}">${isWin ? "WIN":"LOSS"}</span>
+    <span style="margin-left:10px; font-family:var(--mono); font-weight:900;">
+      ${isWin ? "+" : ""}${delta} PTS
+    </span>
+  `;
+  resDelta.textContent = `balance updated • new balance: ${state.user.balance} PTS`;
+
+  const p = round.proof;
+  resProof.textContent = `proof: clientSeed=${p.clientSeed.slice(0,12)}… • nonce=${p.nonce} • windowIdx=${p.windowIdx}/${p.maxStart}`;
+}
+
+async function showOverlay(seedStr, window, r){
+  overlay.classList.add("show");
+  barFill.style.width = "0%";
+  overlayLog.textContent = "";
+
+  const lines = [
+    `clientSeed=${state.user.clientSeed}`,
+    `nonce=${state.user.nonce-1}`,
+    `asset=${selectedAsset} period=${selectedDays}D`,
+    `hash(seed)=0x${hashStr(seedStr).toString(16).toUpperCase()}`,
+    `windowIdx=${window.idx} / maxStart=${window.maxStart}`,
+    `return=${(r*100).toFixed(2)}%`
+  ];
+
+  for(let i=0;i<=100;i+=8){
+    await sleep(40 + Math.random()*30);
+    barFill.style.width = `${i}%`;
+    if(i % 16 === 0){
+      const k = Math.min(lines.length-1, Math.floor(i/16));
+      overlayLog.textContent = lines.slice(0,k+1).join("\n");
+    }
+  }
+  await sleep(120);
+  overlay.classList.remove("show");
+}
+
+function sleep(ms){ return new Promise(r=>setTimeout(r, ms)); }
+
+/** --- Stats & History Rendering --- */
+function syncUI(){
+  uiHandle.textContent = state.user.handle;
+  uiBalance.textContent = `Balance: ${state.user.balance} PTS`;
+
+  // Bet defaults
+  renderAssets();
+  syncBetInputs(inpBet.value || 50);
+
+  // stats
+  stPlays.textContent = state.stats.plays;
+  const wr = state.stats.plays ? (state.stats.wins/state.stats.plays) : 0;
+  stWinRate.textContent = `${Math.round(wr*100)}%`;
+  stAvgR.textContent = `${(state.stats.avgR*100).toFixed(2)}%`;
+  stBestWorst.textContent = `+${(state.stats.bestR*100).toFixed(2)} / ${(state.stats.worstR*100).toFixed(2)}`;
+
+  renderMiniHistory();
+  renderLeaderboard(); // keep it fresh
+  if($("#page-profile").classList.contains("active")) renderProfile();
+}
+
+function renderMiniHistory(){
+  miniHistory.innerHTML = "";
+  const items = state.history.slice(0,4);
+  if(items.length===0){
+    miniHistory.innerHTML = `<div class="muted" style="margin-top:10px; font-family:var(--mono); font-size:12px; opacity:.72;">No rounds yet. 딸깍 해봐.</div>`;
+    return;
+  }
+  items.forEach(h=>{
+    const el = document.createElement("div");
+    el.className = "hItem";
+    const t0 = new Date(h.start);
+    const t1 = new Date(h.end);
+    const pos = h.delta >= 0;
+    el.innerHTML = `
+      <div class="hLeft">
+        <div class="hSym">${h.asset}</div>
+        <div class="hMeta">
+          <div class="t">${fmt(t0)} → ${fmt(t1)} • ${h.days}D • bet ${h.bet}</div>
+          <div class="s">return ${(h.r*100).toFixed(2)}% • proof nonce ${h.proof.nonce}</div>
+        </div>
+      </div>
+      <div class="hRight" style="color:${pos ? 'rgba(24,255,152,.95)' : 'rgba(255,59,107,.95)'}">
+        ${pos?"+":""}${h.delta} PTS
+        <div class="tiny">${new Date(h.at).toLocaleString()}</div>
+      </div>
+    `;
+    miniHistory.appendChild(el);
+  });
+}
+
+/** --- Leaderboard (mock) --- */
+const MOCK_PLAYERS = [
+  { handle:"whalet", plays:42, winRate:0.57, pnl: 860 },
+  { handle:"neo_rabbit", plays:33, winRate:0.52, pnl: 540 },
+  { handle:"k0reanAlpha", plays:28, winRate:0.61, pnl: 420 },
+  { handle:"glitchy", plays:60, winRate:0.49, pnl: 310 },
+  { handle:"zero_fee", plays:18, winRate:0.44, pnl: -120 },
+];
+
+let lbRange = "24h";
+lbFilters.addEventListener("click", (e)=>{
+  const btn = e.target.closest(".chipBtn");
+  if(!btn) return;
+  lbRange = btn.dataset.range;
+  $$("#lbFilters .chipBtn").forEach(b=>b.classList.toggle("active", b.dataset.range===lbRange));
+  renderLeaderboard();
+});
+
+function computeUserPNL(range){
+  // simulate period filtering: include a portion of history
+  const n = state.history.length;
+  if(n===0) return { pnl:0, plays:0, winRate:0 };
+
+  let take = n;
+  if(range==="24h") take = Math.min(12, n);
+  if(range==="7d") take = Math.min(32, n);
+
+  const slice = state.history.slice(0, take);
+  const pnl = slice.reduce((s,x)=>s + x.delta, 0);
+  const plays = slice.length;
+  const wins = slice.filter(x=>x.r>=0).length;
+  const winRate = plays ? wins/plays : 0;
+  return { pnl, plays, winRate };
+}
+
+function renderLeaderboard(){
+  if(!lbBody) return;
+  const u = computeUserPNL(lbRange);
+
+  // build list
+  const list = MOCK_PLAYERS.map(p=>{
+    // range factor: pretend it changes
+    let factor = 1;
+    if(lbRange==="24h") factor = 0.35;
+    if(lbRange==="7d") factor = 0.7;
+    return {
+      handle: p.handle,
+      plays: Math.max(1, Math.round(p.plays*factor)),
+      winRate: clamp(p.winRate + (Math.random()*0.06-0.03), 0.25, 0.78),
+      pnl: Math.round(p.pnl*factor + (Math.random()*80-40)),
+      isUser:false
+    };
+  });
+
+  list.push({
+    handle: state.user.handle,
+    plays: u.plays,
+    winRate: u.winRate,
+    pnl: u.pnl,
+    isUser:true
+  });
+
+  // sort by pnl desc
+  list.sort((a,b)=>b.pnl - a.pnl);
+
+  lbBody.innerHTML = "";
+  list.slice(0, 12).forEach((p, i)=>{
+    const tr = document.createElement("tr");
+    const pnlCls = p.pnl>=0 ? "pos" : "neg";
+    tr.innerHTML = `
+      <td class="rank">${i+1}</td>
+      <td style="${p.isUser ? 'font-weight:900; text-shadow:0 0 18px rgba(0,229,255,.16);' : ''}">
+        ${p.handle}${p.isUser ? ' <span class="badge win" style="margin-left:8px;">YOU</span>' : ''}
+      </td>
+      <td>${p.plays}</td>
+      <td>${Math.round(p.winRate*100)}%</td>
+      <td class="pnl ${pnlCls}">${p.pnl>=0?"+":""}${p.pnl}</td>
+    `;
+    lbBody.appendChild(tr);
+  });
+}
+
+/** --- Profile --- */
+function renderProfile(){
+  pfHandle.textContent = state.user.handle;
+  pfBalance.textContent = `${state.user.balance} PTS`;
+
+  pfPlays.textContent = state.stats.plays;
+  pfWins.textContent = state.stats.wins;
+  const wr = state.stats.plays ? (state.stats.wins/state.stats.plays) : 0;
+  pfWR.textContent = `${Math.round(wr*100)}%`;
+  pfAvg.textContent = `${(state.stats.avgR*100).toFixed(2)}%`;
+  pfBest.textContent = `+${(state.stats.bestR*100).toFixed(2)}%`;
+  pfWorst.textContent = `${(state.stats.worstR*100).toFixed(2)}%`;
+
+  seedNote.textContent = `CLIENT SEED: ${state.user.clientSeed}  •  nonce=${state.user.nonce}`;
+
+  historyList.innerHTML = "";
+  const items = state.history.slice(0, 18);
+  if(items.length===0){
+    historyList.innerHTML = `<div class="muted" style="margin-top:12px; font-family:var(--mono); font-size:12px; opacity:.72;">No history yet.</div>`;
+    return;
+  }
+  items.forEach(h=>{
+    const el = document.createElement("div");
+    el.className = "hItem";
+    const t0 = new Date(h.start);
+    const t1 = new Date(h.end);
+    const pos = h.delta >= 0;
+    el.innerHTML = `
+      <div class="hLeft">
+        <div class="hSym">${h.asset}</div>
+        <div class="hMeta">
+          <div class="t">${fmt(t0)} → ${fmt(t1)} • ${h.days}D • bet ${h.bet} PTS</div>
+          <div class="s">return ${(h.r*100).toFixed(2)}% • nonce ${h.proof.nonce} • windowIdx ${h.proof.windowIdx}</div>
+        </div>
+      </div>
+      <div class="hRight" style="color:${pos ? 'rgba(24,255,152,.95)' : 'rgba(255,59,107,.95)'}">
+        ${pos?"+":""}${h.delta} PTS
+        <div class="tiny">${new Date(h.at).toLocaleString()}</div>
+      </div>
+    `;
+    historyList.appendChild(el);
+  });
+}
+
+/** --- Init --- */
+function init(){
+  renderAssets();
+  // set defaults
+  $$("#segPeriod button").forEach(b=>b.classList.toggle("active", Number(b.dataset.days)===selectedDays));
+  syncBetInputs(50);
+  inpBet.value = 50; rngBet.value = 50;
+
+  syncUI();
+}
+init();
+</script>
+</body>
+</html>
